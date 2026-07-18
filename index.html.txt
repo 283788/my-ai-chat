@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>AI 角色聊天</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;background:#1a1a2e;display:flex;justify-content:center;align-items:center;min-height:100vh}
+.phone{width:100%;max-width:430px;height:100vh;max-height:900px;background:#1a1a2e;display:flex;flex-direction:column;position:relative;overflow:hidden;border-radius:20px;box-shadow:0 0 40px rgba(0,0,0,0.5)}
+.bg{position:absolute;top:0;left:0;width:100%;height:100%;background-size:cover;background-position:center;opacity:0.3;z-index:0}
+.bg-placeholder{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,0.1);font-size:60px;z-index:0}
+.header{display:flex;align-items:center;padding:12px 16px;background:rgba(0,0,0,0.6);z-index:10;gap:12px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;flex-shrink:0}
+.header::-webkit-scrollbar{display:none}
+.role-tab{display:flex;flex-direction:column;align-items:center;cursor:pointer;opacity:0.5;transition:0.2s;flex-shrink:0;min-width:50px}
+.role-tab.active{opacity:1;transform:scale(1.1)}
+.role-tab img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid transparent}
+.role-tab.active img{border-color:#ff6b9d;box-shadow:0 0 12px rgba(255,107,157,0.5)}
+.role-tab span{font-size:11px;color:#fff;margin-top:4px;max-width:60px;overflow:hidden;text-overflow:ellipsis}
+.add-role-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;opacity:0.7;flex-shrink:0;min-width:44px;width:44px;height:44px;border-radius:50%;border:2px dashed rgba(255,255,255,0.5);background:rgba(255,255,255,0.1)}
+.add-role-tab span{font-size:24px;color:#fff;line-height:1}
+.chat-area{flex:1;overflow-y:auto;padding:16px;z-index:5;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:8px;animation:fadeIn 0.3s}
+.msg.user{flex-direction:row-reverse}
+.msg-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.msg.user .msg-avatar{display:none}
+.msg-bubble{max-width:75%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.5;word-break:break-word}
+.msg.assistant .msg-bubble{background:rgba(255,255,255,0.15);color:#fff;border-top-left-radius:4px}
+.msg.user .msg-bubble{background:#ff6b9d;color:#fff;border-top-right-radius:4px}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.input-area{display:flex;padding:12px;gap:8px;background:rgba(0,0,0,0.7);z-index:10;align-items:flex-end;flex-shrink:0}
+.input-area input{flex:1;padding:12px 16px;border-radius:24px;border:none;outline:none;font-size:15px;background:rgba(255,255,255,0.15);color:#fff}
+.input-area input::placeholder{color:rgba(255,255,255,0.5)}
+.input-area button{width:44px;height:44px;border-radius:50%;border:none;background:#ff6b9d;color:#fff;font-size:20px;cursor:pointer;flex-shrink:0;transition:0.2s}
+.input-area button:active{transform:scale(0.9);opacity:0.8}
+.settings-btn{position:absolute;top:16px;right:16px;z-index:20;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.5);color:#fff;border:none;font-size:18px;cursor:pointer}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:100;justify-content:center;align-items:center}
+.modal.show{display:flex}
+.modal-content{background:#2a2a3e;border-radius:16px;padding:20px;width:90%;max-width:430px;max-height:80vh;overflow-y:auto;color:#fff}
+.modal-content h2{text-align:center;margin-bottom:16px;font-size:20px}
+.modal-content label{display:block;font-size:13px;margin-bottom:4px;color:#aaa}
+.modal-content input,.modal-content textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#1a1a2e;color:#fff;font-size:14px;margin-bottom:12px;resize:vertical}
+.modal-content textarea{min-height:100px}
+.modal-content button{padding:10px 20px;border-radius:20px;border:none;cursor:pointer;font-size:14px;margin:4px}
+.btn-primary{background:#ff6b9d;color:#fff}
+.btn-secondary{background:#444;color:#fff}
+.btn-danger{background:#e74c3c;color:#fff}
+.role-list-item{display:flex;align-items:center;justify-content:space-between;padding:8px;background:rgba(255,255,255,0.05);border-radius:8px;margin-bottom:8px}
+.role-list-item img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.role-list-info{flex:1;margin-left:10px}
+.role-list-name{font-size:14px;font-weight:bold}
+.role-list-desc{font-size:12px;color:#aaa;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.typing-indicator{display:flex;gap:4px;padding:8px 14px}
+.typing-indicator span{width:8px;height:8px;border-radius:50%;background:#aaa;animation:bounce 1.4s infinite}
+.typing-indicator span:nth-child(2){animation-delay:0.2s}
+.typing-indicator span:nth-child(3){animation-delay:0.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-8px)}}
+.tab-danger{background:rgba(231,76,60,0.2)!important;color:#e74c3c!important;font-size:13px;padding:8px 16px;border-radius:20px;margin-top:8px;display:block;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="phone">
+    <div class="bg" id="chatBg"></div>
+    <div class="bg-placeholder" id="bgPlaceholder">🖼️</div>
+
+    <button class="settings-btn" onclick="openSettings()">⚙️</button>
+
+    <div class="header" id="roleTabs">
+        <div class="add-role-tab" onclick="openSettings()">
+            <span>+</span>
+        </div>
+    </div>
+
+    <div class="chat-area" id="chatArea">
+        <div style="text-align:center;color:rgba(255,255,255,0.5);margin-top:40%">
+            👆 添加角色开始聊天
+        </div>
+    </div>
+
+    <div class="input-area">
+        <input type="text" id="msgInput" placeholder="输入消息..." onkeydown="if(event.key==='Enter')sendMsg()">
+        <button onclick="sendMsg()">➤</button>
+    </div>
+</div>
+
+<div class="modal" id="settingsModal">
+    <div class="modal-content">
+        <h2>⚙️ 设置</h2>
+
+        <label>DeepSeek API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-...">
+
+        <label>聊天背景图链接</label>
+        <input type="text" id="bgInput" placeholder="https://... (图片链接)">
+
+        <hr style="border-color:#444;margin:16px 0">
+
+        <h3>➕ 添加新角色</h3>
+        <label>角色名字</label>
+        <input type="text" id="newRoleName" placeholder="例如：易烊千玺">
+        <label>头像链接</label>
+        <input type="text" id="newRoleAvatar" placeholder="https://... (图片链接)">
+        <label>人设描述（可以写很长）</label>
+        <textarea id="newRolePersona" placeholder="例如：你是易烊千玺，话少但温柔，偶尔冷幽默。称呼对方为朋友。喜欢街舞。回复简短，每句不超过20字。"></textarea>
+        <label>开场白</label>
+        <input type="text" id="newRoleGreeting" placeholder="你好，我是...">
+        <button class="btn-primary" onclick="addRole()">✅ 保存角色</button>
+
+        <hr style="border-color:#444;margin:16px 0">
+
+        <h3>📋 已有角色</h3>
+        <div id="roleList"></div>
+
+        <button class="btn-secondary" onclick="closeSettings()" style="width:100%;margin-top:12px">关闭</button>
+        <a class="tab-danger" href="javascript:if(confirm('确定删除所有角色和设置？此操作不可恢复！')){localStorage.clear();location.reload();}">🗑️ 清除所有数据</a>
+    </div>
+</div>
+
+<div class="modal" id="editModal">
+    <div class="modal-content">
+        <h2>✏️ 编辑角色</h2>
+        <input type="hidden" id="editRoleId">
+        <label>角色名字</label>
+        <input type="text" id="editRoleName">
+        <label>头像链接</label>
+        <input type="text" id="editRoleAvatar">
+        <label>人设描述</label>
+        <textarea id="editRolePersona"></textarea>
+        <label>开场白</label>
+        <input type="text" id="editRoleGreeting">
+        <button class="btn-primary" onclick="saveEditRole()">💾 保存修改</button>
+        <button class="btn-secondary" onclick="document.getElementById('editModal').classList.remove('show')">取消</button>
+    </div>
+</div>
+
+<script>
+let roles = [];
+let currentRoleId = null;
+let currentBg = '';
+
+function loadData(){
+    const saved = localStorage.getItem('aiChatData');
+    if(saved){
+        const data = JSON.parse(saved);
+        roles = data.roles || [];
+        document.getElementById('apiKeyInput').value = data.apiKey || '';
+        currentBg = data.bg || '';
+        updateBg();
+    }
+}
+
+function saveData(){
+    const data = {
+        roles: roles,
+        apiKey: document.getElementById('apiKeyInput').value,
+        bg: currentBg
+    };
+    localStorage.setItem('aiChatData', JSON.stringify(data));
+}
+
+function updateBg(){
+    const bgEl = document.getElementById('chatBg');
+    const placeholder = document.getElementById('bgPlaceholder');
+    currentBg = document.getElementById('bgInput').value || currentBg;
+    if(currentBg){
+        bgEl.style.backgroundImage = `url(${currentBg})`;
+        placeholder.style.display = 'none';
+    } else {
+        bgEl.style.backgroundImage = '';
+        placeholder.style.display = 'block';
+    }
+    saveData();
+}
+
+function renderRoleTabs(){
+    const container = document.getElementById('roleTabs');
+    container.innerHTML = '';
+    roles.forEach(role => {
+        const tab = document.createElement('div');
+        tab.className = 'role-tab' + (role.id === currentRoleId ? ' active' : '');
+        tab.onclick = () => switchRole(role.id);
+        tab.innerHTML = `
+            <img src="${role.avatar || 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23555%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2265%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2240%22>${role.name[0]}</text></svg>'}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect fill=%22%23555%22 width=%22100%22 height=%22100%22/><text x=%2250%22 y=%2265%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2240%22>${role.name[0]}</text></svg>'">
+            <span>${role.name}</span>
+        `;
+        container.appendChild(tab);
+    });
+    const addBtn = document.createElement('div');
+    addBtn.className = 'add-role-tab';
+    addBtn.onclick = openSettings;
+    addBtn.innerHTML = '<span>+</span>';
+    container.appendChild(addBtn);
+}
+
+function renderChat(roleId){
+    const chatArea = document.getElementById('chatArea');
+    const role = roles.find(r => r.id === roleId);
+    if(!role) return;
+    chatArea.innerHTML = '';
+    if(role.messages && role.messages.length > 0){
+        role.messages.forEach(msg => {
+            appendMessage(msg.role, msg.content, role, false);
+        });
+    }
+    chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function appendMessage(roleType, content, role, save = true){
+    const chatArea = document.getElementById('chatArea');
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'msg ' + (roleType === 'user' ? 'user' : 'assistant');
+    if(roleType === 'assistant'){
+        msgDiv.innerHTML = `
+            <img class="msg-avatar" src="${role.avatar || ''}" onerror="this.style.display='none'">
+            <div class="msg-bubble">${content}</div>
+        `;
+    } else {
+        msgDiv.innerHTML = `<div class="msg-bubble">${content}</div>`;
+    }
+    chatArea.appendChild(msgDiv);
+    chatArea.scrollTop = chatArea.scrollHeight;
+
+    if(save && role){
+        if(!role.messages) role.messages = [];
+        role.messages.push({role: roleType, content: content});
+        saveData();
+    }
+}
+
+function switchRole(roleId){
+    currentRoleId = roleId;
+    renderRoleTabs();
+    renderChat(roleId);
+}
+
+async function sendMsg(){
+    const input = document.getElementById('msgInput');
+    const content = input.value.trim();
+    if(!content) return;
+
+    const role = roles.find(r => r.id === currentRoleId);
+    if(!role){alert('请先选择角色');return;}
+
+    const apiKey = document.getElementById('apiKeyInput').value;
+    if(!apiKey){alert('请先在设置里填写 DeepSeek API Key');return;}
+
+    appendMessage('user', content, role);
+    input.value = '';
+
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'msg assistant';
+    typingDiv.innerHTML = `
+        <img class="msg-avatar" src="${role.avatar || ''}" onerror="this.style.display='none'">
+        <div class="msg-bubble typing-indicator"><span></span><span></span><span></span></div>
+    `;
+    document.getElementById('chatArea').appendChild(typingDiv);
+    document.getElementById('chatArea').scrollTop = document.getElementById('chatArea').scrollHeight;
+
+    try{
+        const messages = [{role:'system',content:role.persona || '你是一个友好的AI助手'}];
+        if(role.messages){
+            role.messages.forEach(msg => {
+                messages.push({role:msg.role,content:msg.content});
+            });
+        }
+
+        const res = await fetch('https://api.deepseek.com/chat/completions',{
+            method:'POST',
+            headers:{
+                'Content-Type':'application/json',
+                'Authorization':`Bearer ${apiKey}`
+            },
+            body:JSON.stringify({
+                model:'deepseek-chat',
+                messages:messages,
+                temperature:0.9,
+                max_tokens:1000
+            })
+        });
+
+        typingDiv.remove();
+
+        if(!res.ok){
+            const err = await res.json();
+            throw new Error(err.error?.message || '请求失败');
+        }
+
+        const data = await res.json();
+        const reply = data.choices[0].message.content;
+        appendMessage('assistant', reply, role);
+
+    }catch(e){
+        typingDiv.remove();
+        appendMessage('assistant', '😢 出错啦：' + e.message, role);
+    }
+}
+
+function addRole(){
+    const name = document.getElementById('newRoleName').value.trim();
+    const avatar = document.getElementById('newRoleAvatar').value.trim();
+    const persona = document.getElementById('newRolePersona').value.trim();
+    const greeting = document.getElementById('newRoleGreeting').value.trim();
+
+    if(!name){alert('请输入角色名字');return;}
+    if(!persona){alert('请输入人设描述');return;}
+
+    const role = {
+        id: Date.now(),
+        name,
+        avatar: avatar || '',
+        persona,
+        greeting: greeting || `你好，我是${name}`,
+        messages: []
+    };
+
+    if(greeting){
+        role.messages.push({role:'assistant',content:greeting});
+    }
+
+    roles.push(role);
+    currentRoleId = role.id;
+    saveData();
+    renderRoleTabs();
+    renderChat(role.id);
+    closeSettings();
+
+    document.getElementById('newRoleName').value = '';
+    document.getElementById('newRoleAvatar').value = '';
+    document.getElementById('newRolePersona').value = '';
+    document.getElementById('newRoleGreeting').value = '';
+}
+
+function renderRoleList(){
+    const list = document.getElementById('roleList');
+    if(roles.length === 0){
+        list.innerHTML = '<p style="color:#aaa;text-align:center">还没有角色，在上方添加</p>';
+        return;
+    }
+    list.innerHTML = roles.map(role => `
+        <div class="role-list-item">
+            <img src="${role.avatar || ''}" onerror="this.style.display='none'" style="width:40px;height:40px;border-radius:50%;background:#555">
+            <div class="role-list-info">
+                <div class="role-list-name">${role.name}</div>
+                <div class="role-list-desc">${role.persona}</div>
+            </div>
+            <button class="btn-secondary" style="padding:4px 8px;font-size:12px" onclick="editRole(${role.id})">✏️</button>
+            <button class="btn-danger" style="padding:4px 8px;font-size:12px" onclick="deleteRole(${role.id})">🗑️</button>
+        </div>
+    `).join('');
+}
+
+function editRole(id){
+    const role = roles.find(r => r.id === id);
+    if(!role) return;
+    document.getElementById('editRoleId').value = id;
+    document.getElementById('editRoleName').value = role.name;
+    document.getElementById('editRoleAvatar').value = role.avatar || '';
+    document.getElementById('editRolePersona').value = role.persona;
+    document.getElementById('editRoleGreeting').value = role.greeting || '';
+    document.getElementById('editModal').classList.add('show');
+}
+
+function saveEditRole(){
+    const id = parseInt(document.getElementById('editRoleId').value);
+    const role = roles.find(r => r.id === id);
+    if(!role) return;
+    role.name = document.getElementById('editRoleName').value.trim();
+    role.avatar = document.getElementById('editRoleAvatar').value.trim();
+    role.persona = document.getElementById('editRolePersona').value.trim();
+    role.greeting = document.getElementById('editRoleGreeting').value.trim();
+    saveData();
+    renderRoleTabs();
+    renderRoleList();
+    if(currentRoleId === id) renderChat(id);
+    document.getElementById('editModal').classList.remove('show');
+}
+
+function deleteRole(id){
+    if(!confirm('确定删除这个角色吗？')) return;
+    roles = roles.filter(r => r.id !== id);
+    if(currentRoleId === id){
+        currentRoleId = roles.length > 0 ? roles[0].id : null;
+    }
+    saveData();
+    renderRoleTabs();
+    renderRoleList();
+    if(currentRoleId){
+        renderChat(currentRoleId);
+    } else {
+        document.getElementById('chatArea').innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.5);margin-top:40%">👆 添加角色开始聊天</div>';
+    }
+}
+
+function openSettings(){
+    document.getElementById('bgInput').value = currentBg;
+    renderRoleList();
+    document.getElementById('settingsModal').classList.add('show');
+}
+
+function closeSettings(){
+    updateBg();
+    document.getElementById('settingsModal').classList.remove('show');
+}
+
+document.getElementById('settingsModal').addEventListener('click',function(e){
+    if(e.target === this) closeSettings();
+});
+document.getElementById('editModal').addEventListener('click',function(e){
+    if(e.target === this) document.getElementById('editModal').classList.remove('show');
+});
+
+loadData();
+renderRoleTabs();
+if(roles.length > 0){
+    currentRoleId = roles[0].id;
+    renderChat(currentRoleId);
+}
+</script>
+</body>
+</html>
